@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { MongoClient } from 'mongodb';
+import { getMongoCollection } from './db.js';
 
 const DB_DIR = path.join(process.cwd(), 'data');
 const DB_FILE = path.join(DB_DIR, 'erp-db.json');
@@ -19,20 +19,6 @@ export function getEmptyStore() {
       youtubeApiKey: '',
     },
   };
-}
-
-let mongoClientPromise = null;
-async function getMongoCollection() {
-  const uri = process.env.MONGODB_URI;
-  if (!uri) return null;
-  if (!mongoClientPromise) {
-    const client = new MongoClient(uri);
-    mongoClientPromise = client.connect();
-  }
-  const connected = await mongoClientPromise;
-  return connected
-    .db(process.env.MONGODB_DB || 'digitweets')
-    .collection('erp_state');
 }
 
 export function sanitizeStoreForClient(store) {
