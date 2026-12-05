@@ -41,46 +41,61 @@ function BufferedCellInput({
   value,
   onCommit,
   type = 'text',
+  numeric = false,
   placeholder = '',
   className = '',
 }) {
   const [draft, setDraft] = useState(value ?? '');
-  const [focused, setFocused] = useState(false);
+  const focusedRef = useRef(false);
 
   useEffect(() => {
-    if (!focused) {
+    if (!focusedRef.current) {
       setDraft(value ?? '');
     }
-  }, [value, focused]);
+  }, [value]);
 
-  const commit = () => {
-    const nextVal = type === 'number' ? Number(draft) || 0 : String(draft ?? '');
-    const prevVal = type === 'number' ? Number(value) || 0 : String(value ?? '');
-    if (nextVal !== prevVal) {
-      onCommit(nextVal);
+  const commit = (rawDraft = draft) => {
+    if (numeric || type === 'number') {
+      const cleaned = String(rawDraft ?? '').replace(/[^0-9.]/g, '');
+      const nextVal = cleaned ? Number(cleaned) || 0 : 0;
+      const prevVal = Number(value) || 0;
+      if (nextVal !== prevVal) {
+        onCommit(nextVal);
+      }
+    } else {
+      const nextVal = String(rawDraft ?? '');
+      const prevVal = String(value ?? '');
+      if (nextVal !== prevVal) {
+        onCommit(nextVal);
+      }
     }
   };
 
   return (
     <input
-      type={type}
+      type="text"
+      inputMode={numeric || type === 'number' ? 'numeric' : 'text'}
       placeholder={placeholder}
       value={draft}
-      onFocus={() => setFocused(true)}
+      onFocus={() => {
+        focusedRef.current = true;
+      }}
+      onClick={(e) => e.stopPropagation()}
       onChange={(e) => setDraft(e.target.value)}
-      onBlur={() => {
-        setFocused(false);
-        commit();
+      onBlur={(e) => {
+        focusedRef.current = false;
+        commit(e.target.value);
       }}
       onKeyDown={(e) => {
+        e.stopPropagation();
         if (e.key === 'Enter') {
           e.preventDefault();
-          setFocused(false);
-          commit();
+          focusedRef.current = false;
+          commit(e.currentTarget.value);
           e.currentTarget.blur();
         } else if (e.key === 'Escape') {
           setDraft(value ?? '');
-          setFocused(false);
+          focusedRef.current = false;
           e.currentTarget.blur();
         }
       }}
@@ -208,14 +223,16 @@ export default function TrackerView({
 
   const stats = computeCampaignStats(campaign);
 
+  const creatorsMapRef = useRef(creatorsMap);
   const onUpdateRef = useRef(onUpdateTrackerRow);
   const onSyncRef = useRef(onSyncReelMetrics);
   const onDeleteRef = useRef(onDeleteTrackerRow);
   useEffect(() => {
+    creatorsMapRef.current = creatorsMap;
     onUpdateRef.current = onUpdateTrackerRow;
     onSyncRef.current = onSyncReelMetrics;
     onDeleteRef.current = onDeleteTrackerRow;
-  }, [onUpdateTrackerRow, onSyncReelMetrics, onDeleteTrackerRow]);
+  }, [creatorsMap, onUpdateTrackerRow, onSyncReelMetrics, onDeleteTrackerRow]);
 
   const tableData = useMemo(() => {
     const base = campaign.trackerRows || [];
@@ -239,9 +256,9 @@ export default function TrackerView({
       {
         id: 'creator',
         header: 'Creator Profile Link',
-        accessorFn: (row) => creatorsMap[row.creatorId]?.handle || row.creatorId,
+        accessorFn: (row) => creatorsMapRef.current[row.creatorId]?.handle || row.creatorId,
         cell: ({ row }) => {
-          const c = creatorsMap[row.original.creatorId];
+          const c = creatorsMapRef.current[row.original.creatorId];
           if (!c) return row.original.creatorId;
           return (
             <a
@@ -259,7 +276,7 @@ export default function TrackerView({
       {
         id: 'followers',
         header: 'Followers',
-        accessorFn: (row) => creatorsMap[row.creatorId]?.followers || 0,
+        accessorFn: (row) => creatorsMapRef.current[row.creatorId]?.followers || 0,
         cell: ({ getValue }) => (
           <span className="text-xs font-semibold text-slate-800 whitespace-nowrap">
             {formatFollowers(getValue())}
@@ -306,7 +323,7 @@ export default function TrackerView({
       cols.push({
         id: 'mobile',
         header: 'Contact Number',
-        accessorFn: (row) => creatorsMap[row.creatorId]?.mobile || '-',
+        accessorFn: (row) => creatorsMapRef.current[row.creatorId]?.mobile || '-',
         cell: ({ getValue }) => (
           <span className="text-xs font-mono text-slate-700 whitespace-nowrap">{getValue()}</span>
         ),
@@ -316,7 +333,7 @@ export default function TrackerView({
     cols.push({
       id: 'type',
       header: 'Type',
-      accessorFn: (row) => categorizeCreator(creatorsMap[row.creatorId]?.followers || 0),
+      accessorFn: (row) => categorizeCreator(creatorsMapRef.current[row.creatorId]?.followers || 0),
       cell: ({ getValue }) => {
         const tier = getValue();
         return (
@@ -574,7 +591,7 @@ export default function TrackerView({
     }
 
     return cols;
-  }, [campaign.id, creatorsMap, isClient]);
+  }, [campaign.id, isClient]);
 
   const table = useReactTable({
     data: tableData,

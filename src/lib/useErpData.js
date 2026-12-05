@@ -38,12 +38,22 @@ export function useErpData() {
 
   useEffect(() => {
     refresh(false);
+    const isEditingField = () => {
+      if (typeof document === 'undefined') return false;
+      const tag = document.activeElement?.tagName;
+      return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
+    };
     const interval = setInterval(() => {
-      if (typeof document === 'undefined' || document.visibilityState === 'visible') {
+      if (
+        (typeof document === 'undefined' || document.visibilityState === 'visible') &&
+        !isEditingField()
+      ) {
         refresh(false);
       }
     }, 10000);
-    const onFocus = () => refresh(false);
+    const onFocus = () => {
+      if (!isEditingField()) refresh(false);
+    };
     window.addEventListener('focus', onFocus);
     return () => {
       clearInterval(interval);
