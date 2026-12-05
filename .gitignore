@@ -13,8 +13,6 @@ out
 dist
 dist-ssr
 *.local
-.env
-.env*
 src/.env
 data/erp-db.json
 
