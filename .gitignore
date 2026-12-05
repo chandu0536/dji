@@ -13,7 +13,6 @@ out
 dist
 dist-ssr
 *.local
-src/.env
 data/erp-db.json
 
 # Editor directories and files
