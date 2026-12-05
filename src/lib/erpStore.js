@@ -78,11 +78,19 @@ export async function readErpStoreAsync() {
   return readErpStore();
 }
 
-export async function writeErpStoreAsync(nextStore) {
-  if (!fs.existsSync(DB_DIR)) {
-    fs.mkdirSync(DB_DIR, { recursive: true });
+function writeLocalFileSafe(nextStore) {
+  try {
+    if (!fs.existsSync(DB_DIR)) {
+      fs.mkdirSync(DB_DIR, { recursive: true });
+    }
+    fs.writeFileSync(DB_FILE, JSON.stringify(nextStore, null, 2), 'utf-8');
+  } catch {
+    // Ignore read-only filesystem errors (e.g., Vercel serverless)
   }
-  fs.writeFileSync(DB_FILE, JSON.stringify(nextStore, null, 2), 'utf-8');
+}
+
+export async function writeErpStoreAsync(nextStore) {
+  writeLocalFileSafe(nextStore);
   try {
     const col = await getMongoCollection();
     if (col) {
@@ -124,10 +132,7 @@ export function readErpStore() {
 }
 
 export function writeErpStore(nextStore) {
-  if (!fs.existsSync(DB_DIR)) {
-    fs.mkdirSync(DB_DIR, { recursive: true });
-  }
-  fs.writeFileSync(DB_FILE, JSON.stringify(nextStore, null, 2), 'utf-8');
+  writeLocalFileSafe(nextStore);
   getMongoCollection()
     .then((col) =>
       col?.updateOne(
